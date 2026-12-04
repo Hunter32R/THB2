@@ -69,6 +69,7 @@ extern "C"
 #define BUZZER_TONE_EVT       0x0100  // Buzzer new tone
 #define KEY_CHANGE_EVT        0x0200  // Key press/release event from interrupt
 #define LCD_TIMER_EVT         0x0400  // Timer related to display sleep and key long press feature expired
+#define GESTURE_TIMER_EVT     0x0800  // Button debounce / gesture (click series, long, hold) timer
 
 /*********************************************************************
  * MACROS

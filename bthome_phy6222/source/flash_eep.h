@@ -29,7 +29,7 @@ extern "C" {
 #define FLASH_BASE_ADDR			0x11000000
 #endif
 #ifndef FLASH_SIZE
-#if DEVICE == DEVICE_KEY2
+#if (DEVICE == DEVICE_KEY2) || (DEVICE == DEVICE_KEY4)
 #define FLASH_SIZE				(256*1024)
 #else
 #define FLASH_SIZE				(512*1024)

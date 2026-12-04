@@ -317,3 +317,33 @@ Run the script directly to start the auto time sync service:
 ```
 python auto_time_sync.py
 ```
+
+## Button gestures (KEY2, KEY4, HD-P16, TN-6ATAG3)
+
+Firmware for devices with `SERVICE_BUTTON` recognizes multi-click, long and hold gestures
+([gesture.c](bthome_phy6222/source/gesture.c)) and sends them as BTHome button events (object `0x3A`).
+A packet contains one `0x3A` object per button (in button order, `0` = no event for that button).
+
+| Gesture | Value | HA event |
+|---|---|---|
+| click | `0x01` | `press` |
+| 2 clicks | `0x02` | `double_press` |
+| 3 clicks | `0x03` | `triple_press` |
+| long press (> 600 ms) | `0x04` | `long_press` |
+| click + long press | `0x05` | `long_double_press` |
+| 2 clicks + long press | `0x06` | `long_triple_press` |
+| still held after 2 s | `0x80` | `hold_press` (set `GESTURE_HOLD_MS` to 0 to disable) |
+
+* A single click is reported after the pause between clicks (`GESTURE_MULTI_GAP_MS`, 300 ms), because a possible second click has to be waited for. A triple click is reported immediately.
+* Timings are compile-time constants in [gesture.h](bthome_phy6222/source/gesture.h): `GESTURE_MULTI_GAP_MS`, `GESTURE_LONG_MS`, `GESTURE_HOLD_MS`. The debounce time is `GESTURE_DEBOUNCE_MS` in `config.h`.
+* **KEY4** is a 4-button remote. Its button GPIOs (`KEY_PINS` in `config.h`) are a **placeholder**: check them against your board before flashing.
+* The recognition logic is covered by a PC unit test: `make -C bthome_phy6222/test`.
+
+## Build with GitHub Actions
+
+[.github/workflows/build.yml](.github/workflows/build.yml) builds the application and OTA boot firmware for every device
+(matrix job, `gcc-arm-none-eabi`), uploads them as artifacts (`firmware-<DEVICE>`) and, for a tag `v*`, creates a GitHub release:
+
+```
+git tag v2.1.1 && git push origin v2.1.1
+```

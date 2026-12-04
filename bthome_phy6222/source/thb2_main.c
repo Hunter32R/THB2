@@ -28,6 +28,9 @@
 #include "pwrmgr.h"
 #include "gpio.h"
 #include "thb2_main.h"
+#if (DEV_SERVICES & SERVICE_BUTTON)
+#include "gesture.h"
+#endif
 #include "ll.h"
 #include "ll_hw_drv.h"
 #include "ll_def.h"
@@ -318,7 +321,9 @@ static void adv_measure(void) {
 					hal_gpio_write(GPIO_LED, LED_OFF);
 #endif
 					adv_wrk.adv_reload_count = cfg.adv_event_cnt;
-					if(!measured_data.button) {
+					{
+						// end of event transmission: the closing packet carries "none" (0) for every button
+						memset(adv_wrk.gest_ev, 0, sizeof(adv_wrk.gest_ev));
 						if(adv_wrk.new_battery) {
 							adv_wrk.new_battery = 0;
 							check_battery();
@@ -383,6 +388,55 @@ static void increase_advertising_frequency() {
 /*********************************************************************
  * LED and Key
  */
+#if (DEV_SERVICES & SERVICE_BUTTON)
+static const GPIO_Pin_e key_pins[KEY_COUNT] = KEY_PINS;
+
+static int is_key_pin(GPIO_Pin_e pin)
+{
+	for(int i = 0; i < KEY_COUNT; i++)
+		if(key_pins[i] == pin)
+			return 1;
+	return 0;
+}
+#define IS_KEY_PIN(p)	is_key_pin(p)
+// bit i = 1 if button i is pressed right now
+static uint8_t keys_pressed_mask(void)
+{
+	uint8_t mask = 0;
+	for(int i = 0; i < KEY_COUNT; i++)
+		if(hal_gpio_read(key_pins[i]) == KEY_PRESSED)
+			mask |= (uint8_t)(1 << i);
+	return mask;
+}
+
+// Put finished gestures into the BTHome event packet and start fast advertising
+static void button_events_send(const uint8_t ev[KEY_COUNT])
+{
+	for(int i = 0; i < KEY_COUNT; i++) {
+		if(ev[i]) {
+			// a gesture of another button that is still being sent is kept
+			adv_wrk.gest_ev[i] = ev[i];
+			adv_wrk.rds_count++;
+		}
+	}
+	if(gapRole_AdvEnabled) {
+		measured_data.count++;	// new packet id
+		adv_wrk.adv_event = 1;
+		adv_wrk.adv_reload_count = cfg.adv_event_cnt;
+		adv_wrk.rds_timer_tik = clkt.utc_time_tik - (RDS_EVENT_DOUBLE_SEC << 15);
+		LL_SetAdvData(bthome_data_beacon((void *) gapRole_AdvertData), gapRole_AdvertData);
+		set_new_adv_interval(DEF_EVENT_ADV_INERVAL); // 50ms, actual time * 625us
+	} else {
+		memset(adv_wrk.gest_ev, 0, sizeof(adv_wrk.gest_ev)); // nothing is advertised now
+		if(cfg.flg & FLG_MEAS_NOTIFY) {
+			get_utc_time_sec(); // счет UTC timestamp
+			measure_notify();
+		}
+	}
+}
+#else
+#define IS_KEY_PIN(p)	((p) == GPIO_KEY)
+#endif
 static void posedge_int_wakeup_cb(GPIO_Pin_e pin, IO_Wakeup_Pol_e type)
 {
 	(void) pin;
@@ -390,7 +444,7 @@ static void posedge_int_wakeup_cb(GPIO_Pin_e pin, IO_Wakeup_Pol_e type)
 	{
 		LOG("int or wakeup(pos):gpio:%d type:%d\n", pin, type);
 #if (DEV_SERVICES & (SERVICE_KEY | SERVICE_BUTTON))
-		if(pin == GPIO_KEY) {
+		if(IS_KEY_PIN(pin)) {
  #ifdef GPIO_LED
   #if KEY_PRESSED
 			hal_gpio_write(GPIO_LED, LED_ON);
@@ -425,7 +479,7 @@ static void negedge_int_wakeup_cb(GPIO_Pin_e pin, IO_Wakeup_Pol_e type)
 	{
 		LOG("int or wakeup(neg):gpio:%d type:%d\n", pin, type);
 #if (DEV_SERVICES & (SERVICE_KEY | SERVICE_BUTTON))
-		if(pin == GPIO_KEY) {
+		if(IS_KEY_PIN(pin)) {
  #ifdef GPIO_LED
   #if KEY_PRESSED
 			hal_gpio_write(GPIO_LED, LED_OFF);
@@ -456,7 +510,10 @@ static void negedge_int_wakeup_cb(GPIO_Pin_e pin, IO_Wakeup_Pol_e type)
 
 static void init_app_gpio(void)
 {
-#if (DEV_SERVICES & (SERVICE_KEY | SERVICE_BUTTON))
+#if (DEV_SERVICES & SERVICE_BUTTON)
+	for(int i = 0; i < KEY_COUNT; i++)
+		hal_gpioin_register(key_pins[i], posedge_int_wakeup_cb, negedge_int_wakeup_cb);
+#elif (DEV_SERVICES & SERVICE_KEY)
 	hal_gpioin_register(GPIO_KEY, posedge_int_wakeup_cb, negedge_int_wakeup_cb);
 #endif
 #ifdef GPIO_LED
@@ -792,28 +849,9 @@ uint16_t BLEPeripheral_ProcessEvent( uint8_t task_id, uint16_t events )
 		// return unprocessed events
 		return ( events ^ SBP_START_DEVICE_EVT );
 	}
-#if (DEV_SERVICES & (SERVICE_RDS | SERVICE_BUTTON))
+#if (DEV_SERVICES & SERVICE_RDS)
 	if(events & PIN_INPUT_EVT) {
 		int ev = 0;
-#if (DEV_SERVICES & SERVICE_BUTTON)
-		if(hal_gpio_read(GPIO_KEY) == KEY_PRESSED) {
-			if(!measured_data.flg.pin_input) {
-				adv_wrk.rds_count++;
-				measured_data.button = 1; // press
-				ev = 1;
-			}
-			measured_data.flg.pin_input = 1;
-		} else {
-#if defined(GPIO_BUZZER) && defined(PWM_CHL_BUZZER)
-			pwm_buzzer_stop();
-#endif
-
-//			if(measured_data.flg.pin_input)
-//				ev = 1;
-			measured_data.flg.pin_input = 0;
-			measured_data.button = 0; // None
-		}
-#else
 		if(hal_gpio_read(GPIO_INP)) {
 			if(!measured_data.flg.pin_input) {
 				adv_wrk.rds_count++;
@@ -825,7 +863,6 @@ uint16_t BLEPeripheral_ProcessEvent( uint8_t task_id, uint16_t events )
 				ev = 1;
 			measured_data.flg.pin_input = 0;
 		}
-#endif
 		if(ev) {
 			if(gapRole_AdvEnabled) {
 				measured_data.count++;
@@ -840,6 +877,27 @@ uint16_t BLEPeripheral_ProcessEvent( uint8_t task_id, uint16_t events )
 			}
 		}
 		return(events ^ PIN_INPUT_EVT);
+	}
+#endif
+#if (DEV_SERVICES & SERVICE_BUTTON)
+	if(events & PIN_INPUT_EVT) {
+		// A key edge: the contact may still bounce, so the keys are sampled
+		// GESTURE_DEBOUNCE_MS after the last edge (the timer is re-armed by every edge).
+#if defined(GPIO_BUZZER) && defined(PWM_CHL_BUZZER)
+		if(keys_pressed_mask() == 0)
+			pwm_buzzer_stop();
+#endif
+		osal_start_timerEx(simpleBLEPeripheral_TaskID, GESTURE_TIMER_EVT, GESTURE_DEBOUNCE_MS);
+		return(events ^ PIN_INPUT_EVT);
+	}
+	if(events & GESTURE_TIMER_EVT) {
+		uint8_t ev[KEY_COUNT];
+		uint32_t next_ms;
+		if(gesture_update(clock_time_rtc(), keys_pressed_mask(), ev, &next_ms))
+			button_events_send(ev);
+		if(next_ms)	// a click series or a long/hold press is still in progress
+			osal_start_timerEx(simpleBLEPeripheral_TaskID, GESTURE_TIMER_EVT, next_ms);
+		return(events ^ GESTURE_TIMER_EVT);
 	}
 #endif
 

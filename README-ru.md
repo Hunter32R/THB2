@@ -307,3 +307,33 @@ python3 rdwr_phy62x2.py -p COM11 -b 500000 -r we 0 ff_thb2.bin
 Для работы в Eclipce используете импорт проекта и установите toolchain.path.
 
 Дополнительная информация по чипам [PHY62xx](https://github.com/pvvx/PHY62x2).
+
+## Жесты кнопок (KEY2, KEY4, HD-P16, TN-6ATAG3)
+
+Прошивки устройств с `SERVICE_BUTTON` распознают двойные и тройные нажатия, длинное нажатие и удержание
+([gesture.c](bthome_phy6222/source/gesture.c)) и передают их как события кнопки BTHome (объект `0x3A`).
+В пакете по одному объекту `0x3A` на кнопку (по порядку кнопок, `0` — для этой кнопки события нет).
+
+| Жест | Значение | Событие HA |
+|---|---|---|
+| клик | `0x01` | `press` |
+| 2 клика | `0x02` | `double_press` |
+| 3 клика | `0x03` | `triple_press` |
+| долгое нажатие (> 600 мс) | `0x04` | `long_press` |
+| клик + долгое нажатие | `0x05` | `long_double_press` |
+| 2 клика + долгое нажатие | `0x06` | `long_triple_press` |
+| удержание дольше 2 с | `0x80` | `hold_press` (отключается: `GESTURE_HOLD_MS` = 0) |
+
+* Одиночный клик передаётся после паузы между кликами (`GESTURE_MULTI_GAP_MS`, 300 мс): нужно дождаться возможного второго клика. Тройной клик передаётся сразу.
+* Тайминги задаются при сборке в [gesture.h](bthome_phy6222/source/gesture.h): `GESTURE_MULTI_GAP_MS`, `GESTURE_LONG_MS`, `GESTURE_HOLD_MS`. Время антидребезга — `GESTURE_DEBOUNCE_MS` в `config.h`.
+* **KEY4** — пульт на 4 кнопки. GPIO кнопок (`KEY_PINS` в `config.h`) — **заглушка**: перед прошивкой сверьте с вашей платой.
+* Логика распознавания покрыта тестом на ПК: `make -C bthome_phy6222/test`.
+
+## Сборка в GitHub Actions
+
+[.github/workflows/build.yml](.github/workflows/build.yml) собирает приложение и OTA-boot для всех устройств
+(matrix, `gcc-arm-none-eabi`), выкладывает их артефактами (`firmware-<DEVICE>`), а по тегу `v*` создаёт релиз:
+
+```
+git tag v2.1.1 && git push origin v2.1.1
+```

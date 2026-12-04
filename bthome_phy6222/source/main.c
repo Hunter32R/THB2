@@ -295,7 +295,7 @@ const ioinit_cfg_t ioInit[] = {
 		{ GPIO_P32, GPIO_PULL_DOWN },
 		{ GPIO_P33, GPIO_FLOATING }, // CHT8305 SDA
 		{ GPIO_P34, GPIO_FLOATING } // CHT8305 SCL
-#elif (DEVICE == DEVICE_KEY2)
+#elif (DEVICE == DEVICE_KEY2) || (DEVICE == DEVICE_KEY4)
 		{ GPIO_P02, GPIO_FLOATING }, // connect to +Vbat ?
 #ifdef GPIO_LED
 		{ GPIO_P03, GPIO_FLOATING }, // LED - GPIO_LED

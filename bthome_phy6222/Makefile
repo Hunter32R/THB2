@@ -33,6 +33,7 @@ SRC_PRJ += lcd_th04.c
 SRC_PRJ += ble_ota.c
 SRC_PRJ += logger.c
 SRC_PRJ += buzzer.c
+SRC_PRJ += gesture.c
 
 INCLUDES = -I$(SRC_PATH)
 

@@ -114,13 +114,22 @@ uint8_t adv_set_event(void * ped) {
 	return sizeof(adv_bthome_event1_t);
 }
 #elif (DEV_SERVICES & SERVICE_BUTTON)
+/*
+ * One button event object (0x3A) per button, in button order, followed by the
+ * event counter. 0 = no event for this button (BTHome "none").
+ * Gesture codes: 1 click, 2 double, 3 triple, 4 long, 5 click+long,
+ * 6 2 clicks+long, 0x80 hold.
+ */
 uint8_t adv_set_event(void * ped) {
-	padv_bthome_event1_t p = (padv_bthome_event1_t)ped;
-	p->b_id = BtHomeID_button; // or BtHomeID_opened ?
-	p->button = measured_data.button;
-	p->c_id = BtHomeID_count32;
-	p->counter = adv_wrk.rds_count;
-	return sizeof(adv_bthome_event1_t);
+	uint8_t *p = (uint8_t *)ped;
+	for (int i = 0; i < KEY_COUNT; i++) {
+		*p++ = BtHomeID_button;
+		*p++ = adv_wrk.gest_ev[i];
+	}
+	*p++ = BtHomeID_count32;
+	memcpy(p, &adv_wrk.rds_count, sizeof(adv_wrk.rds_count));
+	p += sizeof(adv_wrk.rds_count);
+	return (uint8_t)(p - (uint8_t *)ped);
 }
 #endif
 

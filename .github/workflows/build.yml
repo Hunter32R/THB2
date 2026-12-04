@@ -1,0 +1,85 @@
+name: Build firmware
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Gesture engine unit test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C bthome_phy6222/test
+
+  build:
+    name: Build ${{ matrix.device }}
+    needs: test
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [THB2, BTH01, TH05, TH05D, TH05F, THB1, THB3, KEY2, KEY4, TH04, HDP16, TN6ATAG3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM GCC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi make
+          arm-none-eabi-gcc --version | head -1
+
+      - name: Build application and OTA boot firmware
+        working-directory: bthome_phy6222
+        env:
+          DEV: ${{ matrix.device }}
+        run: |
+          # firmware version suffix is taken from mk_all.py, so it is defined in one place
+          SWVER=$(python3 -c "import re;print(re.search(r\"SWVER = '(.*?)'\", open('mk_all.py').read()).group(1))")
+          OUT="$GITHUB_WORKSPACE/out"
+          mkdir -p "$OUT"
+
+          make -s clean
+          make -s -j"$(nproc)" PROJECT_NAME="${DEV}${SWVER}" PROJECT_DEF="-DDEVICE=DEVICE_${DEV}"
+          test -f "build/${DEV}${SWVER}.bin"
+          cp "build/${DEV}${SWVER}.bin" "$OUT/"
+
+          make -s clean
+          make -s -j"$(nproc)" PROJECT_NAME="BOOT_${DEV}${SWVER}" BOOT_OTA=1 PROJECT_DEF="-DDEVICE=DEVICE_${DEV}"
+          test -f "build/BOOT_${DEV}${SWVER}.hex"
+          cp "build/BOOT_${DEV}${SWVER}.hex" "$OUT/"
+          cp "build/BOOT_${DEV}${SWVER}.bin" "$OUT/"   # for 'update_boot' OTA
+          ls -l "$OUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.device }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: out
+          merge-multiple: true
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l out
+          gh release create "$GITHUB_REF_NAME" out/* \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

@@ -22,6 +22,7 @@ DEVICES = [
     'THB1',
     'THB3',
     'KEY2',
+    'KEY4',
     'TH04',
     'HDP16'
 ]

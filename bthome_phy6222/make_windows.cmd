@@ -58,6 +58,13 @@
 @if not exist "build\KEY2%SWVER%.hex" goto :error
 @copy "build\KEY2%SWVER%.bin" .\bin
 @
+@del /Q "build\KEY4%SWVER%.hex"
+@del /Q "build\KEY4%SWVER%.bin"
+@make -s clean
+@make -s -j PROJECT_NAME=KEY4%SWVER% PROJECT_DEF="-DDEVICE=DEVICE_KEY4"
+@if not exist "build\KEY4%SWVER%.hex" goto :error
+@copy "build\KEY4%SWVER%.bin" .\bin
+@
 @del /Q "build\TH04%SWVER%.hex"
 @del /Q "build\TH04%SWVER%.bin"
 @make -s clean
@@ -134,6 +141,13 @@
 @if not exist "build\BOOT_KEY2%SWVER%.hex" goto :error
 @copy "build\BOOT_KEY2%SWVER%.hex" .\bin
 @copy "build\BOOT_KEY2%SWVER%.bin" .\boot
+@
+@del /Q "build\BOOT_KEY4%SWVER%.hex"
+@make -s clean
+@make -s -j PROJECT_NAME=BOOT_KEY4%SWVER% BOOT_OTA=1 PROJECT_DEF="-DDEVICE=DEVICE_KEY4"
+@if not exist "build\BOOT_KEY4%SWVER%.hex" goto :error
+@copy "build\BOOT_KEY4%SWVER%.hex" .\bin
+@copy "build\BOOT_KEY4%SWVER%.bin" .\boot
 @
 @del /Q "build\BOOT_TH04%SWVER%.hex"
 @make -s clean
