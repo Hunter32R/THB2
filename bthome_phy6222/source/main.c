@@ -397,8 +397,13 @@ const ioinit_cfg_t ioInit[] = {
 #ifdef GPIO_SPWR
 	hal_gpio_write(GPIO_SPWR, 1);
 #endif
-#ifdef GPIO_LED
-	hal_gpio_write(GPIO_LED, LED_ON);
+	LEDS_WRITE(LED_ON);
+#if LED_COUNT > 1	// extra LEDs: no pull
+	{
+		static const GPIO_Pin_e leds[LED_COUNT] = LED_PINS;
+		for (int i = 0; i < LED_COUNT; i++)
+			hal_gpio_pull_set(leds[i], GPIO_FLOATING);
+	}
 #endif
 //#if SDK_VER_CHIP  == __DEF_CHIP_TSOP16__
 	DCDC_CONFIG_SETTING(0x0a);

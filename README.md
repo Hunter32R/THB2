@@ -336,7 +336,8 @@ A packet contains one `0x3A` object per button (in button order, `0` = no event 
 
 * A single click is reported after the pause between clicks (`GESTURE_MULTI_GAP_MS`, 300 ms), because a possible second click has to be waited for. A triple click is reported immediately.
 * Timings are compile-time constants in [gesture.h](bthome_phy6222/source/gesture.h): `GESTURE_MULTI_GAP_MS` (pause between clicks, 300 ms), `GESTURE_LONG_MS` (hold / click+long threshold, 600 ms). A plain long press is not sent: it is `hold_press` + `hold_release`. The debounce time is `GESTURE_DEBOUNCE_MS` in `config.h`.
-* **KEY4** is a 4-button remote. Its button GPIOs (`KEY_PINS` in `config.h`) are a **placeholder**: check them against your board before flashing.
+* LEDs: the LED of a button blinks once (`LED_BLINK_MS`, 80 ms) when the button is pressed, and once more on release only after a hold (`hold_release`). Other releases do not blink. On KEY4 every button has its own LED (`LED_PINS`).
+* **KEY4** is a 4-button remote. Its button GPIOs (`KEY_PINS`) and LED GPIOs (`LED_PINS`) in `config.h` are a **placeholder**: check them against your board before flashing.
 * The recognition logic is covered by a PC unit test: `make -C bthome_phy6222/test`.
 
 ## Build with GitHub Actions

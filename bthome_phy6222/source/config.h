@@ -425,8 +425,9 @@
 /* 4-button remote on ST17H66B (TSSOP16), same hardware base as KEY2.
  * !!! KEY_PINS below are a PLACEHOLDER: P15 is the KEY2 button, P14/P18 are
  * !!! unconnected pads on the KEY2 board and P10 is the RX pad. Replace them with
- * !!! the real GPIO of the buttons of your remote (active level = KEY_PRESSED). */
-#warning "KEY4: button GPIOs are placeholders, check KEY_PINS in config.h for your remote"
+ * !!! the real GPIO of the buttons of your remote (active level = KEY_PRESSED).
+ * !!! The same goes for LED_PINS (active level = LED_ON). */
+#warning "KEY4: button and LED GPIOs are placeholders, check KEY_PINS and LED_PINS in config.h for your remote"
 #define SDK_VER_CHIP  __DEF_CHIP_TSOP16__
 
 #define DEV_SERVICES (OTA_TYPE \
@@ -443,7 +444,10 @@
 #define KEY_PRESSED	1
 #define KEY_COUNT	4
 #define KEY_PINS	{ GPIO_P15, GPIO_P14, GPIO_P18, GPIO_P10 }
-#define GPIO_LED	GPIO_P03
+// one LED per button (LED i blinks for button i); PLACEHOLDER pins as well
+#define LED_COUNT	4
+#define LED_PINS	{ GPIO_P03, GPIO_P07, GPIO_P00, GPIO_P01 }
+#define GPIO_LED	GPIO_P03	// first LED
 #define LED_ON		1
 #define LED_OFF		0
 
@@ -622,6 +626,32 @@
 typedef char key_count_check_t[(KEY_COUNT >= 1 && KEY_COUNT <= 4) ? 1 : -1];
 #endif
 #define GESTURE_DEBOUNCE_MS	20	// the key state is read this long after the last edge
+
+// LEDs of SERVICE_BUTTON devices: LED i blinks once when button i is pressed and
+// once when it is released after a hold (hold_release). With one LED all buttons use it.
+#ifndef LED_COUNT
+#if (DEV_SERVICES & SERVICE_BUTTON) && defined(GPIO_LED)
+#define LED_COUNT	1
+#define LED_PINS	{ GPIO_LED }
+#else
+#define LED_COUNT	0
+#endif
+#endif
+#ifndef LED_BLINK_MS
+#define LED_BLINK_MS	80	// length of one blink
+#endif
+#if LED_COUNT
+#define LEDS_WRITE(v)	do { static const GPIO_Pin_e _lp[LED_COUNT] = LED_PINS; \
+							for (int _i = 0; _i < LED_COUNT; _i++) hal_gpio_write(_lp[_i], (v)); } while (0)
+#define LEDS_RETENTION()	do { static const GPIO_Pin_e _lp[LED_COUNT] = LED_PINS; \
+							for (int _i = 0; _i < LED_COUNT; _i++) hal_gpioretention_register(_lp[_i]); } while (0)
+#elif defined(GPIO_LED)
+#define LEDS_WRITE(v)		hal_gpio_write(GPIO_LED, (v))
+#define LEDS_RETENTION()	hal_gpioretention_register(GPIO_LED)
+#else
+#define LEDS_WRITE(v)		((void)0)
+#define LEDS_RETENTION()	((void)0)
+#endif
 
 #if ((DEV_SERVICES & SERVICE_THS) == 0) && (DEV_SERVICES & SERVICE_TH_TRG)
 #error "Not SERVICE_TH_TRG!"

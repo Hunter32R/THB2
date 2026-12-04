@@ -15,7 +15,7 @@ jobs:
     name: Gesture engine unit test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: make -C bthome_phy6222/test
 
   build:
@@ -27,7 +27,7 @@ jobs:
       matrix:
         device: [THB2, BTH01, TH05, TH05D, TH05F, THB1, THB3, KEY2, KEY4, TH04, HDP16, TN6ATAG3]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install ARM GCC
         run: |
@@ -57,7 +57,7 @@ jobs:
           cp "build/BOOT_${DEV}${SWVER}.bin" "$OUT/"   # for 'update_boot' OTA
           ls -l "$OUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ matrix.device }}
           path: out/*
@@ -75,7 +75,7 @@ jobs:
       group: release-${{ github.ref }}
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: firmware-*
           path: out

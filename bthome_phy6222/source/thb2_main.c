@@ -317,9 +317,6 @@ static void adv_measure(void) {
 #endif
 #if	(DEV_SERVICES & SERVICE_BUTTON)
 				if(adv_wrk.adv_event) { // передавались event ?
-#ifdef GPIO_LED
-					hal_gpio_write(GPIO_LED, LED_OFF);
-#endif
 					adv_wrk.adv_reload_count = cfg.adv_event_cnt;
 					{
 						// end of event transmission: the closing packet carries "none" (0) for every button
@@ -409,10 +406,26 @@ static uint8_t keys_pressed_mask(void)
 	return mask;
 }
 
+#if LED_COUNT
+static const GPIO_Pin_e led_pins[LED_COUNT] = LED_PINS;
+static uint8_t led_prev_keys;	// debounced key state of the previous check
+
+// one blink of the LED of button 'key' (all buttons share the LED if there is only one)
+static void led_blink(int key)
+{
+	hal_gpio_write(led_pins[LED_COUNT == 1 ? 0 : key], LED_ON);
+	osal_start_timerEx(simpleBLEPeripheral_TaskID, LED_TIMER_EVT, LED_BLINK_MS);
+}
+#endif
+
 // Put finished gestures into the BTHome event packet and start fast advertising
 static void button_events_send(const uint8_t ev[KEY_COUNT])
 {
 	for(int i = 0; i < KEY_COUNT; i++) {
+#if LED_COUNT
+		if(ev[i] == GEST_HOLD_RELEASE)	// blink on release only after a hold
+			led_blink(i);
+#endif
 		if(ev[i]) {
 			// a gesture of another button that is still being sent is kept
 			adv_wrk.gest_ev[i] = ev[i];
@@ -445,7 +458,7 @@ static void posedge_int_wakeup_cb(GPIO_Pin_e pin, IO_Wakeup_Pol_e type)
 		LOG("int or wakeup(pos):gpio:%d type:%d\n", pin, type);
 #if (DEV_SERVICES & (SERVICE_KEY | SERVICE_BUTTON))
 		if(IS_KEY_PIN(pin)) {
- #ifdef GPIO_LED
+ #if defined(GPIO_LED) && !(DEV_SERVICES & SERVICE_BUTTON)
   #if KEY_PRESSED
 			hal_gpio_write(GPIO_LED, LED_ON);
   #else
@@ -480,7 +493,7 @@ static void negedge_int_wakeup_cb(GPIO_Pin_e pin, IO_Wakeup_Pol_e type)
 		LOG("int or wakeup(neg):gpio:%d type:%d\n", pin, type);
 #if (DEV_SERVICES & (SERVICE_KEY | SERVICE_BUTTON))
 		if(IS_KEY_PIN(pin)) {
- #ifdef GPIO_LED
+ #if defined(GPIO_LED) && !(DEV_SERVICES & SERVICE_BUTTON)
   #if KEY_PRESSED
 			hal_gpio_write(GPIO_LED, LED_OFF);
   #else
@@ -516,9 +529,9 @@ static void init_app_gpio(void)
 #elif (DEV_SERVICES & SERVICE_KEY)
 	hal_gpioin_register(GPIO_KEY, posedge_int_wakeup_cb, negedge_int_wakeup_cb);
 #endif
-#ifdef GPIO_LED
-	hal_gpio_write(GPIO_LED, LED_ON);
-	hal_gpioretention_register(GPIO_LED);//enable this pin retention
+#if LED_COUNT || defined(GPIO_LED)
+	LEDS_WRITE(LED_ON);
+	LEDS_RETENTION();//enable pin retention of the LED(s)
 #endif
 #if	(DEV_SERVICES & SERVICE_RDS)
 	hal_gpioin_register(GPIO_INP, posedge_int_wakeup_cb, negedge_int_wakeup_cb);
@@ -838,9 +851,7 @@ uint16_t BLEPeripheral_ProcessEvent( uint8_t task_id, uint16_t events )
 		VOID GAPBondMgr_Register( &simpleBLEPeripheral_BondMgrCBs );
 #endif
 		HCI_LE_ReadResolvingListSizeCmd();
-#ifdef GPIO_LED
-		hal_gpio_write(GPIO_LED, LED_OFF);
-#endif
+		LEDS_WRITE(LED_OFF);
 		//adv_wrk.meas_count = 0;
 #if (DEV_SERVICES & SERVICE_SCREEN)
 		lcd_show_version();
@@ -893,12 +904,28 @@ uint16_t BLEPeripheral_ProcessEvent( uint8_t task_id, uint16_t events )
 	if(events & GESTURE_TIMER_EVT) {
 		uint8_t ev[KEY_COUNT];
 		uint32_t next_ms;
-		if(gesture_update(clock_time_rtc(), keys_pressed_mask(), ev, &next_ms))
+		uint8_t keys = keys_pressed_mask();
+#if LED_COUNT
+		{	// one blink for every button that has just been pressed (never on release)
+			uint8_t pressed = keys & (uint8_t)~led_prev_keys;
+			led_prev_keys = keys;
+			for(int i = 0; i < KEY_COUNT; i++)
+				if(pressed & (1 << i))
+					led_blink(i);
+		}
+#endif
+		if(gesture_update(clock_time_rtc(), keys, ev, &next_ms))
 			button_events_send(ev);
 		if(next_ms)	// a click series or a long/hold press is still in progress
 			osal_start_timerEx(simpleBLEPeripheral_TaskID, GESTURE_TIMER_EVT, next_ms);
 		return(events ^ GESTURE_TIMER_EVT);
 	}
+#if LED_COUNT
+	if(events & LED_TIMER_EVT) {
+		LEDS_WRITE(LED_OFF);
+		return(events ^ LED_TIMER_EVT);
+	}
+#endif
 #endif
 
 #if (DEV_SERVICES & SERVICE_SCREEN)

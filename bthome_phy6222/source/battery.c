@@ -176,9 +176,7 @@ void low_vbat(void) {
 	hal_gpio_pull_set(GPIO_LPWR, GPIO_FLOATING);
 	hal_gpio_write(GPIO_LPWR, 0);
 #endif
-#ifdef GPIO_LED
-	hal_gpio_write(GPIO_LED, LED_OFF);
-#endif
+	LEDS_WRITE(LED_OFF);
     // 1.67 uA at 3.0V
     hal_pwrmgr_enter_sleep_rtc_reset((60*60)<<15); // 60 minutes
 }
