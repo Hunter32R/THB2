@@ -52,34 +52,37 @@ static void expect(const char *name, int cnt, const out_t *e)
 
 int main(void)
 {
-	static const step_t click[]  = {{100,1},{160,0}};
-	static const step_t dbl[]    = {{100,1},{160,0},{250,1},{310,0}};
-	static const step_t trp[]    = {{100,1},{160,0},{250,1},{310,0},{400,1},{460,0}};
-	static const step_t lng[]    = {{100,1},{1000,0}};
-	static const step_t hold[]   = {{100,1},{3500,0}};
-	static const step_t cl_long[]= {{100,1},{160,0},{250,1},{1500,0}};
-	static const step_t two_cl_l[]={{100,1},{160,0},{250,1},{310,0},{400,1},{1500,0}};
-	static const step_t slow2[]  = {{100,1},{160,0},{700,1},{760,0}};
-	static const step_t multi[]  = {{100,1},{120,3},{180,2},{200,0}};
-	static const step_t four[]   = {{100,1},{160,0},{250,1},{310,0},{400,1},{460,0},{500,1},{560,0}};
+	static const step_t click[]   = {{100,1},{160,0}};
+	static const step_t dbl[]     = {{100,1},{160,0},{250,1},{310,0}};
+	static const step_t trp[]     = {{100,1},{160,0},{250,1},{310,0},{400,1},{460,0}};
+	static const step_t hold[]    = {{100,1},{3500,0}};
+	static const step_t almost[]  = {{100,1},{650,0}};	// 550 ms: below the 600 ms threshold
+	static const step_t cl_long[] = {{100,1},{160,0},{250,1},{1500,0}};
+	static const step_t two_cl_l[]= {{100,1},{160,0},{250,1},{310,0},{400,1},{1500,0}};
+	static const step_t slow2[]   = {{100,1},{160,0},{700,1},{760,0}};
+	static const step_t multi[]   = {{100,1},{120,3},{180,2},{200,0}};
+	static const step_t four[]    = {{100,1},{160,0},{250,1},{310,0},{400,1},{460,0},{500,1},{560,0}};
+	static const step_t hold_cl[] = {{100,1},{2000,0},{2500,1},{2560,0}};
+#define RUN(a,end) run(a,(int)(sizeof a/sizeof a[0]),end)
 	int i;
 
 	for (i = 0; i < 2; i++) {
 		tick_off = i ? 0x00FFFF00UL : 0;
 		printf("--- tick offset %s\n", i ? "near 24-bit wrap" : "0");
-		{ out_t e[] = {{0,0,GEST_CLICK}};       run(click,(int)(sizeof click/sizeof click[0]),2000);   expect("click", 1, e); }
-		{ out_t e[] = {{0,0,GEST_DOUBLE}};      run(dbl,(int)(sizeof dbl/sizeof dbl[0]),2000);     expect("double", 1, e); }
-		{ out_t e[] = {{0,0,GEST_TRIPLE}};      run(trp,(int)(sizeof trp/sizeof trp[0]),2000);     expect("triple", 1, e); }
-		{ out_t e[] = {{0,0,GEST_LONG}};        run(lng,(int)(sizeof lng/sizeof lng[0]),2000);     expect("long", 1, e); }
-		{ out_t e[] = {{0,0,GEST_LONG},{0,0,GEST_HOLD}}; run(hold,(int)(sizeof hold/sizeof hold[0]),5000); expect("long + hold", 2, e); }
-		{ out_t e[] = {{0,0,GEST_LONG_DOUBLE}}; run(cl_long,(int)(sizeof cl_long/sizeof cl_long[0]),3000); expect("click + long", 1, e); }
-		{ out_t e[] = {{0,0,GEST_LONG_TRIPLE}}; run(two_cl_l,(int)(sizeof two_cl_l/sizeof two_cl_l[0]),3000);expect("2 clicks + long", 1, e); }
-		{ out_t e[] = {{0,0,GEST_CLICK},{0,0,GEST_CLICK}}; run(slow2,(int)(sizeof slow2/sizeof slow2[0]),3000); expect("two slow clicks = 2x click", 2, e); }
+		{ out_t e[] = {{0,0,GEST_CLICK}};   RUN(click,2000);   expect("click", 1, e); }
+		{ out_t e[] = {{0,0,GEST_DOUBLE}};  RUN(dbl,2000);     expect("double", 1, e); }
+		{ out_t e[] = {{0,0,GEST_TRIPLE}};  RUN(trp,2000);     expect("triple", 1, e); }
+		{ out_t e[] = {{0,0,GEST_HOLD},{0,0,GEST_HOLD_RELEASE}}; RUN(hold,5000); expect("hold + hold_release (no long)", 2, e); }
+		{ out_t e[] = {{0,0,GEST_CLICK}};   RUN(almost,3000);  expect("550 ms press = click", 1, e); }
+		{ out_t e[] = {{0,0,GEST_LONG_DOUBLE}}; RUN(cl_long,3000);  expect("click + long (no release)", 1, e); }
+		{ out_t e[] = {{0,0,GEST_LONG_TRIPLE}}; RUN(two_cl_l,3000); expect("2 clicks + long (no release)", 1, e); }
+		{ out_t e[] = {{0,0,GEST_CLICK},{0,0,GEST_CLICK}}; RUN(slow2,3000); expect("two slow clicks = 2x click", 2, e); }
 		{ /* b0 pressed 100..180, b1 pressed 120..200 -> two independent clicks */
-		  run(multi,(int)(sizeof multi/sizeof multi[0]),2000);
+		  RUN(multi,2000);
 		  int ok = nout == 2 && out[0].ev == GEST_CLICK && out[1].ev == GEST_CLICK && out[0].btn != out[1].btn;
 		  printf("%-34s %s", "two buttons at once", ok ? "ok" : "FAIL"); if (!ok) { fails++; for (int q=0;q<nout;q++) printf(" [b%d ev%02X @%u]", out[q].btn, out[q].ev, out[q].t);} printf("\n"); }
-		{ out_t e[] = {{0,0,GEST_TRIPLE},{0,0,GEST_CLICK}}; run(four,(int)(sizeof four/sizeof four[0]),2000); expect("triple then click", 2, e); }
+		{ out_t e[] = {{0,0,GEST_TRIPLE},{0,0,GEST_CLICK}}; RUN(four,2000); expect("triple then click", 2, e); }
+		{ out_t e[] = {{0,0,GEST_HOLD},{0,0,GEST_HOLD_RELEASE},{0,0,GEST_CLICK}}; RUN(hold_cl,4000); expect("hold, release, then click", 3, e); }
 		if (gesture_idle() == 0) { fails++; printf("FAIL: not idle at end\n"); }
 	}
 	printf(fails ? "\n%d FAILED\n" : "\nALL PASSED\n", fails);

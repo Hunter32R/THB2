@@ -65,21 +65,35 @@ jobs:
 
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    # v* tag -> release "v...", push to master -> rolling pre-release "latest"
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v4
         with:
           pattern: firmware-*
           path: out
           merge-multiple: true
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           ls -l out
-          gh release create "$GITHUB_REF_NAME" out/* \
-            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            gh release create "$GITHUB_REF_NAME" out/* --repo "$REPO" \
+              --title "$GITHUB_REF_NAME" --generate-notes
+          else
+            # rolling build of master: replace the previous "latest" release and its tag
+            gh release delete latest --repo "$REPO" --cleanup-tag --yes || true
+            gh release create latest out/* --repo "$REPO" --target "$GITHUB_SHA" --prerelease \
+              --title "Latest build (${GITHUB_SHA::7})" \
+              --notes "Automatic build of master @ ${GITHUB_SHA}. Files: <DEVICE>_v21.bin (OTA app), BOOT_<DEVICE>_v21.hex (flash with UART), BOOT_<DEVICE>_v21.bin (update_boot)."
+          fi

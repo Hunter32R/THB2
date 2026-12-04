@@ -319,20 +319,20 @@ python3 rdwr_phy62x2.py -p COM11 -b 500000 -r we 0 ff_thb2.bin
 | клик | `0x01` | `press` |
 | 2 клика | `0x02` | `double_press` |
 | 3 клика | `0x03` | `triple_press` |
-| долгое нажатие (> 600 мс) | `0x04` | `long_press` |
-| клик + долгое нажатие | `0x05` | `long_double_press` |
-| 2 клика + долгое нажатие | `0x06` | `long_triple_press` |
-| удержание дольше 2 с | `0x80` | `hold_press` (отключается: `GESTURE_HOLD_MS` = 0) |
+| клик, затем зажатие | `0x05` | `long_double_press` (уходит при достижении порога 600 мс) |
+| 2 клика, затем зажатие | `0x06` | `long_triple_press` (уходит при достижении порога 600 мс) |
+| зажатие без предшествующих кликов | `0x80` | `hold_press` (уходит при достижении порога 600 мс) |
+| отпускание после hold | `0x81` | `hold_release` (нужен bthome-ble >= 3.25 / свежий Home Assistant) |
 
 * Одиночный клик передаётся после паузы между кликами (`GESTURE_MULTI_GAP_MS`, 300 мс): нужно дождаться возможного второго клика. Тройной клик передаётся сразу.
-* Тайминги задаются при сборке в [gesture.h](bthome_phy6222/source/gesture.h): `GESTURE_MULTI_GAP_MS`, `GESTURE_LONG_MS`, `GESTURE_HOLD_MS`. Время антидребезга — `GESTURE_DEBOUNCE_MS` в `config.h`.
+* Тайминги задаются при сборке в [gesture.h](bthome_phy6222/source/gesture.h): `GESTURE_MULTI_GAP_MS` (пауза между кликами, 300 мс), `GESTURE_LONG_MS` (порог hold / клик+зажатие, 600 мс). Обычный `long_press` не отправляется: вместо него `hold_press` + `hold_release`. Время антидребезга — `GESTURE_DEBOUNCE_MS` в `config.h`.
 * **KEY4** — пульт на 4 кнопки. GPIO кнопок (`KEY_PINS` в `config.h`) — **заглушка**: перед прошивкой сверьте с вашей платой.
 * Логика распознавания покрыта тестом на ПК: `make -C bthome_phy6222/test`.
 
 ## Сборка в GitHub Actions
 
 [.github/workflows/build.yml](.github/workflows/build.yml) собирает приложение и OTA-boot для всех устройств
-(matrix, `gcc-arm-none-eabi`), выкладывает их артефактами (`firmware-<DEVICE>`), а по тегу `v*` создаёт релиз:
+(matrix, `gcc-arm-none-eabi`), выкладывает их артефактами (`firmware-<DEVICE>`), создаёт GitHub release: скользящий pre-release `latest` на каждый push в `master` и обычный релиз по тегу `v*`:
 
 ```
 git tag v2.1.1 && git push origin v2.1.1

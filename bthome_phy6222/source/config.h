@@ -617,8 +617,9 @@
 #define KEY_PINS	{ GPIO_KEY }
 #endif
 #if (DEV_SERVICES & SERVICE_BUTTON)
-// BTHome packet: 2 bytes per button + 5 byte counter (+8 byte MIC/count when encrypted)
-typedef char key_count_check_t[(KEY_COUNT >= 1 && KEY_COUNT <= 6) ? 1 : -1];
+// BTHome data: battery 2 + voltage 3 + 2 bytes per button + counter 5 = 10 + 2*KEY_COUNT;
+// encrypted adds 8 bytes and must fit in 26 bytes -> max 4 buttons
+typedef char key_count_check_t[(KEY_COUNT >= 1 && KEY_COUNT <= 4) ? 1 : -1];
 #endif
 #define GESTURE_DEBOUNCE_MS	20	// the key state is read this long after the last edge
 

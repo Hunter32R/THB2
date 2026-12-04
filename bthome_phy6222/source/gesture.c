@@ -4,17 +4,17 @@
 
 enum {
 	PH_IDLE = 0,	// nothing happens
-	PH_DOWN,		// pressed, waiting for long press threshold
-	PH_LONG,		// long press already sent, waiting for hold threshold
-	PH_HELD,		// everything sent, waiting for release
+	PH_DOWN,		// pressed, waiting for the long threshold
+	PH_HELD,		// click(s)+long sent, waiting for release (nothing to report)
+	PH_HOLD,		// hold sent, release is reported as hold_release
 	PH_GAP			// released, waiting for the next click of the series
 };
 
 typedef struct {
 	uint8_t  pressed;
 	uint8_t  phase;
-	uint8_t  clicks;	// short clicks already counted in this series
-	uint32_t t_ref;		// press time (DOWN/LONG) or release time (GAP)
+	uint8_t  clicks;	// short clicks already counted in this series (0..2)
+	uint32_t t_ref;		// press time (DOWN) or release time (GAP)
 } gest_btn_t;
 
 static gest_btn_t gb[GESTURE_NUM];
@@ -29,20 +29,12 @@ static uint8_t click_code(uint8_t n)
 	return n >= 3 ? GEST_TRIPLE : (n == 2 ? GEST_DOUBLE : GEST_CLICK);
 }
 
-static uint8_t long_code(uint8_t n)
-{
-	return n >= 3 ? GEST_LONG_TRIPLE : (n == 2 ? GEST_LONG_DOUBLE : GEST_LONG);
-}
-
 // time left until the button needs attention again, 0 = nothing pending
 static uint32_t remaining(const gest_btn_t *b, uint32_t now, int *pending)
 {
 	uint32_t need, el = dt(now, b->t_ref);
 	switch (b->phase) {
 	case PH_DOWN: need = GEST_MS2TICK(GESTURE_LONG_MS); break;
-	case PH_LONG:
-		if (GESTURE_HOLD_MS == 0) return 0;
-		need = GEST_MS2TICK(GESTURE_HOLD_MS); break;
 	case PH_GAP:  need = GEST_MS2TICK(GESTURE_MULTI_GAP_MS); break;
 	default: return 0;
 	}
@@ -75,7 +67,9 @@ int gesture_update(uint32_t now, uint8_t pressed_mask, uint8_t ev[GESTURE_NUM], 
 					b->phase = PH_GAP;
 					b->t_ref = now;
 				}
-			} else {					// released after long/hold
+			} else {					// released after hold / click+long
+				if (b->phase == PH_HOLD)
+					ev[i] = GEST_HOLD_RELEASE;
 				b->clicks = 0;
 				b->phase = PH_IDLE;
 			}
@@ -86,13 +80,14 @@ int gesture_update(uint32_t now, uint8_t pressed_mask, uint8_t ev[GESTURE_NUM], 
 			if (remaining(b, now, &pend) == 0 && pend) {
 				switch (b->phase) {
 				case PH_DOWN:
-					ev[i] = long_code(b->clicks + 1);
+					if (b->clicks == 0) {		// plain press and hold
+						ev[i] = GEST_HOLD;
+						b->phase = PH_HOLD;
+					} else {					// click(s) then press and hold
+						ev[i] = b->clicks >= 2 ? GEST_LONG_TRIPLE : GEST_LONG_DOUBLE;
+						b->phase = PH_HELD;
+					}
 					b->clicks = 0;
-					b->phase = GESTURE_HOLD_MS ? PH_LONG : PH_HELD;
-					break;
-				case PH_LONG:
-					ev[i] = GEST_HOLD;
-					b->phase = PH_HELD;
 					break;
 				case PH_GAP:
 					ev[i] = click_code(b->clicks);

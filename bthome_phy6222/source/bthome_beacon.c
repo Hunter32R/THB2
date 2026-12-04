@@ -83,23 +83,49 @@ uint8_t adv_set_data(void * pd) {
 #else
 
 uint8_t adv_set_data(void * pd) {
+#if (DEV_SERVICES & SERVICE_BUTTON)
+	/*
+	 * battery %, [voltage], one button event object (0x3A) per button in button
+	 * order, event counter. 0 = no event for this button (BTHome "none").
+	 * This builds both the periodic and the event packet: adv_wrk.gest_ev[] is
+	 * non-zero only while a gesture is being transmitted.
+	 * Gesture codes: 1 click, 2 double, 3 triple, 4 long, 5 click+long,
+	 * 6 2 clicks+long, 0x80 hold.
+	 */
+	uint8_t *q = (uint8_t *)pd;
+	*q++ = BtHomeID_battery;
+	*q++ = measured_data.battery;
+#if (KEY_COUNT > 2)
+	// an encrypted packet (+8 bytes MIC/counter) with 3-4 buttons has no room for the voltage
+	if (!(cfg.flg & FLG_ADV_CRYPT))
+#endif
+	{
+		*q++ = BtHomeID_voltage;
+		*q++ = (uint8_t)measured_data.battery_mv;
+		*q++ = (uint8_t)(measured_data.battery_mv >> 8);
+	}
+	for (int i = 0; i < KEY_COUNT; i++) {
+		*q++ = BtHomeID_button;
+		*q++ = adv_wrk.gest_ev[i];
+	}
+	*q++ = BtHomeID_count32;
+	memcpy(q, &adv_wrk.rds_count, sizeof(adv_wrk.rds_count));
+	q += sizeof(adv_wrk.rds_count);
+	return (uint8_t)(q - (uint8_t *)pd);
+#else
 	padv_bthome_data2_t p = (padv_bthome_data2_t)pd;
 	p->b_id = BtHomeID_battery;
 	p->battery_level = measured_data.battery;
 	p->v_id = BtHomeID_voltage;
 	p->battery_mv = measured_data.battery_mv; // x mV
-#if (DEV_SERVICES & SERVICE_BUTTON)
-	p->u_id = BtHomeID_button; // or BtHomeID_opened ?
-	p->button = measured_data.button;
-	p->c_id = BtHomeID_count32;
-	p->counter = adv_wrk.rds_count;
-#elif (DEV_SERVICES & SERVICE_RDS)
+#if (DEV_SERVICES & SERVICE_RDS)
 	p->o_id = BtHomeID_opened;
 	p->opened = measured_data.flg.pin_input;
 	p->c_id = BtHomeID_count32;
 	p->counter = adv_wrk.rds_count;
 #endif
 	return sizeof(adv_bthome_data2_t);
+#endif // SERVICE_BUTTON
 }
 
 #endif
@@ -112,24 +138,6 @@ uint8_t adv_set_event(void * ped) {
 	p->c_id = BtHomeID_count32;
 	p->counter = adv_wrk.rds_count;
 	return sizeof(adv_bthome_event1_t);
-}
-#elif (DEV_SERVICES & SERVICE_BUTTON)
-/*
- * One button event object (0x3A) per button, in button order, followed by the
- * event counter. 0 = no event for this button (BTHome "none").
- * Gesture codes: 1 click, 2 double, 3 triple, 4 long, 5 click+long,
- * 6 2 clicks+long, 0x80 hold.
- */
-uint8_t adv_set_event(void * ped) {
-	uint8_t *p = (uint8_t *)ped;
-	for (int i = 0; i < KEY_COUNT; i++) {
-		*p++ = BtHomeID_button;
-		*p++ = adv_wrk.gest_ev[i];
-	}
-	*p++ = BtHomeID_count32;
-	memcpy(p, &adv_wrk.rds_count, sizeof(adv_wrk.rds_count));
-	p += sizeof(adv_wrk.rds_count);
-	return (uint8_t)(p - (uint8_t *)ped);
 }
 #endif
 

@@ -19,22 +19,20 @@
 #define GESTURE_MULTI_GAP_MS	300	// max pause between clicks of one series
 #endif
 #ifndef GESTURE_LONG_MS
-#define GESTURE_LONG_MS		600		// press longer than this = long press
-#endif
-#ifndef GESTURE_HOLD_MS
-#define GESTURE_HOLD_MS		2000	// still held after this = hold (0 - disable)
+#define GESTURE_LONG_MS		600		// still pressed after this: hold (plain press) or click(s)+long
 #endif
 
-// BTHome button event values (object id 0x3A)
+// BTHome button event values (object id 0x3A), see https://bthome.io/format/
 enum {
 	GEST_NONE        = 0x00,
 	GEST_CLICK       = 0x01,
 	GEST_DOUBLE      = 0x02,
 	GEST_TRIPLE      = 0x03,
-	GEST_LONG        = 0x04,
-	GEST_LONG_DOUBLE = 0x05,	// click + long press
-	GEST_LONG_TRIPLE = 0x06,	// 2 clicks + long press
-	GEST_HOLD        = 0x80
+	GEST_LONG        = 0x04,	// not generated: a plain press and hold is GEST_HOLD
+	GEST_LONG_DOUBLE = 0x05,	// click + long press (sent when the long threshold is reached)
+	GEST_LONG_TRIPLE = 0x06,	// 2 clicks + long press (sent when the long threshold is reached)
+	GEST_HOLD        = 0x80,	// plain press held for GESTURE_LONG_MS
+	GEST_HOLD_RELEASE= 0x81		// released after a hold
 };
 
 #define GEST_TICK_HZ		32768UL
