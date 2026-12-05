@@ -398,13 +398,25 @@ static int is_key_pin(GPIO_Pin_e pin)
 #define IS_KEY_PIN(p)	is_key_pin(p)
 static uint32_t key_edge_tick;	// RTC tick of the first edge since the last gesture check
 static uint8_t  key_edge_valid;
+static uint8_t  key_active[KEY_COUNT] = { [0 ... KEY_COUNT - 1] = KEY_PRESSED };	// pin level of a pressed button
+
+// Learn the polarity of every button pin: at start-up the buttons are not pressed, so the
+// level the pin has now is the "released" level (works for buttons to GND and to VCC).
+static void keys_learn_polarity(void)
+{
+#if KEY_AUTO_POLARITY
+	WaitUs(200);	// let the pulls settle
+	for(int i = 0; i < KEY_COUNT; i++)
+		key_active[i] = hal_gpio_read(key_pins[i]) ? 0 : 1;
+#endif
+}
 
 // bit i = 1 if button i is pressed right now
 static uint8_t keys_pressed_mask(void)
 {
 	uint8_t mask = 0;
 	for(int i = 0; i < KEY_COUNT; i++)
-		if(hal_gpio_read(key_pins[i]) == KEY_PRESSED)
+		if(hal_gpio_read(key_pins[i]) == key_active[i])
 			mask |= (uint8_t)(1 << i);
 	return mask;
 }
@@ -529,6 +541,7 @@ static void init_app_gpio(void)
 #if (DEV_SERVICES & SERVICE_BUTTON)
 	for(int i = 0; i < KEY_COUNT; i++)
 		hal_gpioin_register(key_pins[i], posedge_int_wakeup_cb, negedge_int_wakeup_cb);
+	keys_learn_polarity();
 #elif (DEV_SERVICES & SERVICE_KEY)
 	hal_gpioin_register(GPIO_KEY, posedge_int_wakeup_cb, negedge_int_wakeup_cb);
 #endif
