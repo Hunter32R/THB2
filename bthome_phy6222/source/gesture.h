@@ -16,10 +16,10 @@
 #define GESTURE_NUM			KEY_COUNT
 #endif
 #ifndef GESTURE_MULTI_GAP_MS
-#define GESTURE_MULTI_GAP_MS	250	// max pause between clicks of one series (= delay of a single click)
+#define GESTURE_MULTI_GAP_MS	300	// max pause between clicks of one series (= delay of a single click)
 #endif
 #ifndef GESTURE_LONG_MS
-#define GESTURE_LONG_MS		400		// still pressed after this: hold (plain press) or click(s)+long
+#define GESTURE_LONG_MS		500		// still pressed after this: hold (plain press) or click(s)+long
 #endif
 
 // BTHome button event values (object id 0x3A), see https://bthome.io/format/
