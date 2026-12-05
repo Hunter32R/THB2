@@ -61,6 +61,8 @@
 #define DEVICE_THB3		26
 #define DEVICE_KEY2		32
 #define DEVICE_KEY4		44	// 4-button remote (iSearching-like), see KEY4 pin notes below
+#define DEVICE_KEY2N	45	// KEY2 whose button pulls the pin to GND (active low, pull-up)
+#define DEVICE_KEY4N	46	// KEY4 whose buttons pull the pins to GND (active low, pull-up)
 #define DEVICE_TH04 	34
 #define DEVICE_HDP16	42
 #define DEVICE_TN6ATAG3 43
@@ -382,8 +384,8 @@
 #define DEF_HARDWARE_REVISION		"0019"
 #define DEF_MANUFACTURE_NAME_STR	"Tuya"
 
-#elif DEVICE == DEVICE_KEY2
-/* Model: iSearch ver2 ST17H66 (TSSOP16) */
+#elif (DEVICE == DEVICE_KEY2) || (DEVICE == DEVICE_KEY2N)
+/* Model: iSearch ver2 ST17H66 (TSSOP16). KEY2N: the same, but the button pulls the pin to GND */
 #define SDK_VER_CHIP  __DEF_CHIP_TSOP16__
 
 #if OTA_TYPE == OTA_TYPE_BOOT
@@ -404,8 +406,12 @@
 #define ADC_PIN				GPIO_P11
 #define ADC_VBAT_CHL		VBAT_ADC_P11
 
-#define GPIO_KEY	GPIO_P15
+#define GPIO_KEY	GPIO_P15	// KEY2N: check the pin of your board
+#if DEVICE == DEVICE_KEY2N
+#define KEY_PRESSED	0	// the button pulls the pin to GND, the pin is pulled up (main.c)
+#else
 #define KEY_PRESSED	1
+#endif
 #define GPIO_LED	GPIO_P03
 #define LED_ON		1
 #define LED_OFF		0
@@ -417,17 +423,22 @@
 
 //#define GPIO_INP	GPIO_P15
 
+#if DEVICE == DEVICE_KEY2N
+#define DEF_MODEL_NUMBER_STR		"KEY2N"
+#define DEF_HARDWARE_REVISION		"0045"
+#else
 #define DEF_MODEL_NUMBER_STR		"KEY"
 #define DEF_HARDWARE_REVISION		"0020"
+#endif
 #define DEF_MANUFACTURE_NAME_STR	"DIY"
 
-#elif DEVICE == DEVICE_KEY4
+#elif (DEVICE == DEVICE_KEY4) || (DEVICE == DEVICE_KEY4N)
 /* 4-button remote on ST17H66B (TSSOP16), same hardware base as KEY2.
  * !!! KEY_PINS below are a PLACEHOLDER: P15 is the KEY2 button, P14/P18 are
  * !!! unconnected pads on the KEY2 board and P10 is the RX pad. Replace them with
  * !!! the real GPIO of the buttons of your remote (active level = KEY_PRESSED).
  * !!! The same goes for LED_PINS (active level = LED_ON). */
-#warning "KEY4: button and LED GPIOs are placeholders, check KEY_PINS and LED_PINS in config.h for your remote"
+#warning "KEY4/KEY4N: button and LED GPIOs are placeholders, check KEY_PINS and LED_PINS in config.h for your remote"
 #define SDK_VER_CHIP  __DEF_CHIP_TSOP16__
 
 #define DEV_SERVICES (OTA_TYPE \
@@ -441,7 +452,11 @@
 #define ADC_VBAT_CHL		VBAT_ADC_P11
 
 #define GPIO_KEY	GPIO_P15	// first button
+#if DEVICE == DEVICE_KEY4N
+#define KEY_PRESSED	0	// the buttons pull the pins to GND, the pins are pulled up (main.c)
+#else
 #define KEY_PRESSED	1
+#endif
 #define KEY_COUNT	4
 #define KEY_PINS	{ GPIO_P15, GPIO_P14, GPIO_P18, GPIO_P10 }
 // one LED per button (LED i blinks for button i); PLACEHOLDER pins as well
@@ -456,8 +471,13 @@
 #define BUZZER_ON	1
 #define BUZZER_OFF	0
 
+#if DEVICE == DEVICE_KEY4N
+#define DEF_MODEL_NUMBER_STR		"KEY4N"
+#define DEF_HARDWARE_REVISION		"0046"
+#else
 #define DEF_MODEL_NUMBER_STR		"KEY4"
 #define DEF_HARDWARE_REVISION		"0044"
+#endif
 #define DEF_MANUFACTURE_NAME_STR	"DIY"
 
 #elif DEVICE == DEVICE_TH04

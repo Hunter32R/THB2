@@ -295,7 +295,7 @@ const ioinit_cfg_t ioInit[] = {
 		{ GPIO_P32, GPIO_PULL_DOWN },
 		{ GPIO_P33, GPIO_FLOATING }, // CHT8305 SDA
 		{ GPIO_P34, GPIO_FLOATING } // CHT8305 SCL
-#elif (DEVICE == DEVICE_KEY2) || (DEVICE == DEVICE_KEY4)
+#elif (DEVICE == DEVICE_KEY2) || (DEVICE == DEVICE_KEY4) || (DEVICE == DEVICE_KEY2N) || (DEVICE == DEVICE_KEY4N)
 		{ GPIO_P02, GPIO_FLOATING }, // connect to +Vbat ?
 #ifdef GPIO_LED
 		{ GPIO_P03, GPIO_FLOATING }, // LED - GPIO_LED
@@ -394,6 +394,14 @@ const ioinit_cfg_t ioInit[] = {
 	for (uint8_t i = 0; i < sizeof(ioInit) / sizeof(ioinit_cfg_t); i++) {
 		hal_gpio_pull_set(ioInit[i].pin, ioInit[i].type);
 	}
+
+#if (DEV_SERVICES & SERVICE_BUTTON)
+	{	// the pull of the button pins follows the active level: pressed = 1 -> pull-down, pressed = 0 -> pull-up
+		static const GPIO_Pin_e keys[KEY_COUNT] = KEY_PINS;
+		for (int i = 0; i < KEY_COUNT; i++)
+			hal_gpio_pull_set(keys[i], KEY_PRESSED ? GPIO_PULL_DOWN : GPIO_PULL_UP);
+	}
+#endif
 #ifdef GPIO_SPWR
 	hal_gpio_write(GPIO_SPWR, 1);
 #endif

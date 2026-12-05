@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [THB2, BTH01, TH05, TH05D, TH05F, THB1, THB3, KEY2, KEY4, TH04, HDP16, TN6ATAG3]
+        device: [THB2, BTH01, TH05, TH05D, TH05F, THB1, THB3, KEY2, KEY4, KEY2N, KEY4N, TH04, HDP16, TN6ATAG3]
     steps:
       - uses: actions/checkout@v7
 

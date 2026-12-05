@@ -338,6 +338,7 @@ A packet contains one `0x3A` object per button (in button order, `0` = no event 
 * Timings are compile-time constants in [gesture.h](bthome_phy6222/source/gesture.h): `GESTURE_MULTI_GAP_MS` (pause between clicks, 250 ms), `GESTURE_LONG_MS` (hold / click+long threshold, 400 ms). A plain long press is not sent: it is `hold_press` + `hold_release`. The debounce time is `GESTURE_DEBOUNCE_MS` (10 ms) in `config.h`; thresholds and pauses are counted from the real pin edge, the debounce delay is not added.
 * LEDs: the LED of a button blinks once (`LED_BLINK_MS`, 80 ms) when the button is pressed, and once more on release only after a hold (`hold_release`). Other releases do not blink. On KEY4 every button has its own LED (`LED_PINS`).
 * **KEY4** is a 4-button remote. Its button GPIOs (`KEY_PINS`) and LED GPIOs (`LED_PINS`) in `config.h` are a **placeholder**: check them against your board before flashing.
+* **KEY2N / KEY4N** are the same remotes whose button pulls the GPIO to GND (active low, pull-up enabled; `KEY_PRESSED = 0`). The pull of the button pins follows `KEY_PRESSED` automatically (`main.c`), the wake-up edge is chosen by the SDK from the current level. The pins are the same as in KEY2/KEY4 until you change `GPIO_KEY` / `KEY_PINS`; the LED polarity (`LED_ON`) is not changed.
 * The recognition logic is covered by a PC unit test: `make -C bthome_phy6222/test`.
 
 ## Build with GitHub Actions
