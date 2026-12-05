@@ -16,10 +16,10 @@
 #define GESTURE_NUM			KEY_COUNT
 #endif
 #ifndef GESTURE_MULTI_GAP_MS
-#define GESTURE_MULTI_GAP_MS	300	// max pause between clicks of one series
+#define GESTURE_MULTI_GAP_MS	250	// max pause between clicks of one series (= delay of a single click)
 #endif
 #ifndef GESTURE_LONG_MS
-#define GESTURE_LONG_MS		600		// still pressed after this: hold (plain press) or click(s)+long
+#define GESTURE_LONG_MS		400		// still pressed after this: hold (plain press) or click(s)+long
 #endif
 
 // BTHome button event values (object id 0x3A), see https://bthome.io/format/
@@ -41,12 +41,15 @@ enum {
 
 /*
  * now          - current RTC tick
+ * edge_now     - RTC tick of the first pin edge that led to this call (the debounce
+ *                delay is not counted: thresholds and pauses start at the real edge).
+ *                Pass the same value as now if there was no edge.
  * pressed_mask - bit i = 1 if button i is pressed (already debounced)
  * ev[]         - out: gesture code of every button, GEST_NONE if nothing
  * next_ms      - out: call again after this many ms, 0 = no timer needed
  * return       - number of buttons with a new gesture
  */
-int gesture_update(uint32_t now, uint8_t pressed_mask, uint8_t ev[GESTURE_NUM], uint32_t *next_ms);
+int gesture_update(uint32_t now, uint32_t edge_now, uint8_t pressed_mask, uint8_t ev[GESTURE_NUM], uint32_t *next_ms);
 
 // 1 = all buttons idle (safe to stop the timer and sleep)
 int gesture_idle(void);

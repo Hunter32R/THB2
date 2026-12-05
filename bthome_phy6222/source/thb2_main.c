@@ -396,6 +396,9 @@ static int is_key_pin(GPIO_Pin_e pin)
 	return 0;
 }
 #define IS_KEY_PIN(p)	is_key_pin(p)
+static uint32_t key_edge_tick;	// RTC tick of the first edge since the last gesture check
+static uint8_t  key_edge_valid;
+
 // bit i = 1 if button i is pressed right now
 static uint8_t keys_pressed_mask(void)
 {
@@ -894,6 +897,11 @@ uint16_t BLEPeripheral_ProcessEvent( uint8_t task_id, uint16_t events )
 	if(events & PIN_INPUT_EVT) {
 		// A key edge: the contact may still bounce, so the keys are sampled
 		// GESTURE_DEBOUNCE_MS after the last edge (the timer is re-armed by every edge).
+		// The time of the FIRST edge is kept: pauses and thresholds are counted from it.
+		if(!key_edge_valid) {
+			key_edge_tick = clock_time_rtc();
+			key_edge_valid = 1;
+		}
 #if defined(GPIO_BUZZER) && defined(PWM_CHL_BUZZER)
 		if(keys_pressed_mask() == 0)
 			pwm_buzzer_stop();
@@ -914,8 +922,10 @@ uint16_t BLEPeripheral_ProcessEvent( uint8_t task_id, uint16_t events )
 					led_blink(i);
 		}
 #endif
-		if(gesture_update(clock_time_rtc(), keys, ev, &next_ms))
+		uint32_t now = clock_time_rtc();
+		if(gesture_update(now, key_edge_valid ? key_edge_tick : now, keys, ev, &next_ms))
 			button_events_send(ev);
+		key_edge_valid = 0;
 		if(next_ms)	// a click series or a long/hold press is still in progress
 			osal_start_timerEx(simpleBLEPeripheral_TaskID, GESTURE_TIMER_EVT, next_ms);
 		return(events ^ GESTURE_TIMER_EVT);

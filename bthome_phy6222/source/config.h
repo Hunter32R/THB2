@@ -625,7 +625,7 @@
 // encrypted adds 8 bytes and must fit in 26 bytes -> max 4 buttons
 typedef char key_count_check_t[(KEY_COUNT >= 1 && KEY_COUNT <= 4) ? 1 : -1];
 #endif
-#define GESTURE_DEBOUNCE_MS	20	// the key state is read this long after the last edge
+#define GESTURE_DEBOUNCE_MS	10	// the key state is read this long after the last edge
 
 // LEDs of SERVICE_BUTTON devices: LED i blinks once when button i is pressed and
 // once when it is released after a hold (hold_release). With one LED all buttons use it.

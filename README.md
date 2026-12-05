@@ -329,13 +329,13 @@ A packet contains one `0x3A` object per button (in button order, `0` = no event 
 | click | `0x01` | `press` |
 | 2 clicks | `0x02` | `double_press` |
 | 3 clicks | `0x03` | `triple_press` |
-| click, then press and hold | `0x05` | `long_double_press` (sent when the 600 ms threshold is reached) |
-| 2 clicks, then press and hold | `0x06` | `long_triple_press` (sent when the 600 ms threshold is reached) |
-| press and hold (no clicks before) | `0x80` | `hold_press` (sent when the 600 ms threshold is reached) |
+| click, then press and hold | `0x05` | `long_double_press` (sent when the 400 ms threshold is reached) |
+| 2 clicks, then press and hold | `0x06` | `long_triple_press` (sent when the 400 ms threshold is reached) |
+| press and hold (no clicks before) | `0x80` | `hold_press` (sent when the 400 ms threshold is reached) |
 | release after the hold | `0x81` | `hold_release` (needs bthome-ble >= 3.25 / a recent Home Assistant) |
 
-* A single click is reported after the pause between clicks (`GESTURE_MULTI_GAP_MS`, 300 ms), because a possible second click has to be waited for. A triple click is reported immediately.
-* Timings are compile-time constants in [gesture.h](bthome_phy6222/source/gesture.h): `GESTURE_MULTI_GAP_MS` (pause between clicks, 300 ms), `GESTURE_LONG_MS` (hold / click+long threshold, 600 ms). A plain long press is not sent: it is `hold_press` + `hold_release`. The debounce time is `GESTURE_DEBOUNCE_MS` in `config.h`.
+* A single click is reported after the pause between clicks (`GESTURE_MULTI_GAP_MS`, 250 ms, counted from the release), because a possible second click has to be waited for. A triple click is reported immediately.
+* Timings are compile-time constants in [gesture.h](bthome_phy6222/source/gesture.h): `GESTURE_MULTI_GAP_MS` (pause between clicks, 250 ms), `GESTURE_LONG_MS` (hold / click+long threshold, 400 ms). A plain long press is not sent: it is `hold_press` + `hold_release`. The debounce time is `GESTURE_DEBOUNCE_MS` (10 ms) in `config.h`; thresholds and pauses are counted from the real pin edge, the debounce delay is not added.
 * LEDs: the LED of a button blinks once (`LED_BLINK_MS`, 80 ms) when the button is pressed, and once more on release only after a hold (`hold_release`). Other releases do not blink. On KEY4 every button has its own LED (`LED_PINS`).
 * **KEY4** is a 4-button remote. Its button GPIOs (`KEY_PINS`) and LED GPIOs (`LED_PINS`) in `config.h` are a **placeholder**: check them against your board before flashing.
 * The recognition logic is covered by a PC unit test: `make -C bthome_phy6222/test`.

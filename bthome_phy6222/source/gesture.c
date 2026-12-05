@@ -42,7 +42,7 @@ static uint32_t remaining(const gest_btn_t *b, uint32_t now, int *pending)
 	return el >= need ? 0 : need - el;
 }
 
-int gesture_update(uint32_t now, uint8_t pressed_mask, uint8_t ev[GESTURE_NUM], uint32_t *next_ms)
+int gesture_update(uint32_t now, uint32_t edge_now, uint8_t pressed_mask, uint8_t ev[GESTURE_NUM], uint32_t *next_ms)
 {
 	int n = 0;
 	uint32_t best = 0xFFFFFFFFUL;
@@ -57,7 +57,7 @@ int gesture_update(uint32_t now, uint8_t pressed_mask, uint8_t ev[GESTURE_NUM], 
 			b->pressed = p;
 			if (p) {
 				b->phase = PH_DOWN;		// a series in PH_GAP keeps its clicks
-				b->t_ref = now;
+				b->t_ref = edge_now;
 			} else if (b->phase == PH_DOWN) {
 				if (++b->clicks >= 3) {	// triple: nothing more to wait for
 					ev[i] = GEST_TRIPLE;
@@ -65,7 +65,7 @@ int gesture_update(uint32_t now, uint8_t pressed_mask, uint8_t ev[GESTURE_NUM], 
 					b->phase = PH_IDLE;
 				} else {
 					b->phase = PH_GAP;
-					b->t_ref = now;
+					b->t_ref = edge_now;
 				}
 			} else {					// released after hold / click+long
 				if (b->phase == PH_HOLD)
