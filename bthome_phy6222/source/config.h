@@ -386,7 +386,6 @@
 
 #elif (DEVICE == DEVICE_KEY2) || (DEVICE == DEVICE_KEY2N)
 /* Model: iSearch ver2 ST17H66 (TSSOP16). KEY2N: the same, but the button pulls the pin to GND */
-#define SDK_VER_CHIP  __DEF_CHIP_TSOP16__
 
 #if OTA_TYPE == OTA_TYPE_BOOT
 #define DEV_SERVICES (OTA_TYPE \
@@ -406,17 +405,17 @@
 #define ADC_PIN				GPIO_P11
 #define ADC_VBAT_CHL		VBAT_ADC_P11
 
-#define GPIO_KEY	GPIO_P15	// KEY2N: check the pin of your board
+#define GPIO_KEY	GPIO_P14	// KEY2N: check the pin of your board
 #if DEVICE == DEVICE_KEY2N
 #define KEY_PRESSED	0	// the button pulls the pin to GND, the pin is pulled up (main.c)
 #else
 #define KEY_PRESSED	1
 #endif
-#define GPIO_LED	GPIO_P03
+#define GPIO_LED	GPIO_P26
 #define LED_ON		1
 #define LED_OFF		0
 
-#define GPIO_BUZZER	   GPIO_P09
+#define GPIO_BUZZER	   GPIO_P34
 #define PWM_CHL_BUZZER PWM_CH0
 #define BUZZER_ON	1
 #define BUZZER_OFF	0
